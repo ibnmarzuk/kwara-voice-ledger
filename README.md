@@ -4,7 +4,7 @@ A trader sends a voice note ("sold two bags of rice to Mama Tunde on credit").
 The agent turns it into ledger entries, tracks who owes what, and reports stock and debts.
 
 ## Status
-Working web demo: chat + mic (browser speech recognition) -> ledger -> live debts, stock and totals. Without `ANTHROPIC_API_KEY` it uses an offline rule parser (simple English/Pidgin sentences only); with a key it uses Claude. Telegram bot is written and tested against a fake Telegram API; it has not yet run against the real one. Not yet built: reliable Yoruba speech-to-text, daily summary and low-stock alerts.
+Working web demo: chat + mic (browser speech recognition) -> ledger -> live debts, stock and totals. Without `ANTHROPIC_API_KEY` it uses an offline rule parser (simple English/Pidgin sentences only); with a key it uses Claude. Telegram bot (with summaries, low-stock warnings and debt reminders) is tested over real HTTP against a fake Telegram server; it has not yet run against the real Telegram. Not yet built: reliable Yoruba speech-to-text, an always-on host.
 
 ## Quick start
 ```bash
@@ -27,7 +27,8 @@ export OPENAI_API_KEY=...          # optional: voice notes via Whisper
 export STT_LANGUAGE=yo             # optional language hint
 python -m ledger.telegram_bot
 ```
-Each chat gets its own private ledger in `data/` (never committed). Commands: `/book /debts /stock /undo /delete_my_data`.
+Each chat gets its own private ledger in `data/` (never committed). Commands: `/book /debts /stock /summary /lowstock N /remind NAME /daily on|off /undo /delete_my_data`.
+An evening summary is sent once a day after `SUMMARY_HOUR` (Nigerian time, default 20) to chats that had activity that day.
 Without `OPENAI_API_KEY` the bot asks people to type; voice notes need a speech-to-text provider.
 
 ## Layout

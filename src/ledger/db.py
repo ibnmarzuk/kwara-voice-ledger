@@ -2,6 +2,7 @@ import sqlite3
 from contextlib import closing
 
 SCHEMA = """
+CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT);
 CREATE TABLE IF NOT EXISTS events (
   id INTEGER PRIMARY KEY,
   ts TEXT DEFAULT CURRENT_TIMESTAMP,
@@ -86,3 +87,32 @@ def undo_last(con):
             con.execute("DELETE FROM events WHERE id=?", (row["id"],))
         return dict(row)
     return None
+
+def get_setting(con, key, default=None):
+    r = con.execute("SELECT value FROM settings WHERE key=?", (key,)).fetchone()
+    return r["value"] if r else default
+
+def set_setting(con, key, value):
+    with con:
+        con.execute("INSERT INTO settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+                    (key, str(value)))
+
+WAT = "'+1 hour'"  # Nigeria is UTC+1, no daylight saving; timestamps are stored in UTC
+
+def today(con):
+    """Totals for today in Nigerian time."""
+    r = con.execute(f"""SELECT
+      COALESCE(SUM(kind='sale'),0) AS sales,
+      COALESCE(SUM(CASE WHEN kind='sale' AND on_credit=0 THEN amount END),0) AS cash,
+      COALESCE(SUM(CASE WHEN kind='sale' AND on_credit=1 THEN amount END),0) AS credit,
+      COALESCE(SUM(CASE WHEN kind='payment' THEN amount END),0) AS collected,
+      COUNT(*) AS entries
+      FROM events WHERE date(ts, {WAT}) = date('now', {WAT})""").fetchone()
+    return dict(r)
+
+def low_stock(con, threshold=3):
+    return {i: u for i, u in stock(con).items() if u <= threshold}
+
+def today_wat():
+    import datetime as dt
+    return (dt.datetime.now(dt.timezone.utc) + dt.timedelta(hours=1)).date().isoformat()

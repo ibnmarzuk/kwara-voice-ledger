@@ -17,3 +17,9 @@ How I worked with the AI agent. One entry per session.
 - Agent: wrote the bot (stdlib long polling, one private ledger per chat, /undo, /delete_my_data, optional Whisper transcription), scrubbed wording, ignored `data/`.
 - Verified: 23 tests, with Telegram and speech APIs replaced by fakes.
 - Not verified: real Telegram round trip (no bot token here), voice-note transcription, Yoruba accuracy.
+
+## 2026-12-05: summaries, reminders, loop test
+- Asked: keep building while I validate with traders.
+- Agent: added /summary, /lowstock, /remind (English + Pidgin text to copy), /daily, a once-a-day evening summary (Nigerian time), and a configurable Telegram base URL so the real polling loop can be tested.
+- Verified: 30 tests, including the polling loop over real HTTP against a local fake Telegram (offset advances, reply sent).
+- Not verified: real Telegram, summary timing in production, whether traders want any of this.

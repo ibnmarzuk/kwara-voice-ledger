@@ -5,12 +5,15 @@ import json, os, time, urllib.request
 from pathlib import Path
 from . import db, service, transcribe
 
+REMIND_STOCK = 3
 HELP = ("Hello! I am Sola, your shop book.\n\n"
         "Tell me what happened, by voice note or text:\n"
         "• Sold 2 bags of rice to Mama Tunde on credit, 30000 naira\n"
         "• Mama Tunde paid 10000\n"
         "• Bought 20 cartons of indomie for 40000\n\n"
         "/book  everything at a glance\n/debts  who owes you\n/stock  what is left\n"
+        "/summary  today's sales, debts and low stock\n/lowstock 5  warn me when an item is 5 or fewer\n"
+        "/remind Mama Tunde  a polite reminder to copy and send\n/daily off  stop the evening summary (/daily on to resume)\n"
         "/undo  remove the last entry\n/delete_my_data  erase your book")
 
 def naira(n): return "₦{:,}".format(n or 0)
@@ -31,9 +34,34 @@ def fmt_book(con):
     out += [f"  {i}: {u}" + ("  (log a restock)" if u < 0 else "") for i, u in s["stock"].items()] or ["  nothing recorded"]
     return "\n".join(out)
 
+def fmt_summary(con):
+    t = db.today(con); thr = int(db.get_setting(con, "low_stock", REMIND_STOCK))
+    out = [f"Today: {t['sales']} sales · cash {naira(t['cash'])} · on credit {naira(t['credit'])} · collected {naira(t['collected'])}",
+           "", "Biggest debts:"]
+    top = list(db.debts(con).items())[:3]
+    out += [f"  {c}: {naira(n)}" for c, n in top] or ["  nobody owes you"]
+    low = db.low_stock(con, thr)
+    if low:
+        out += ["", f"Running low ({thr} or fewer):"] + [f"  {i}: {u}" + ("  (log a restock)" if u < 0 else "") for i, u in low.items()]
+    return "\n".join(out)
+
+def fmt_remind(con, name):
+    d = db.debts(con); name = name.strip().lower()
+    hits = {c: n for c, n in d.items() if name and name in c.lower()}
+    if not name: return "Say who: /remind Mama Tunde"
+    if not hits: return f"I found no debt for “{name}”. Type /debts to see who owes you."
+    if len(hits) > 1: return "Which one? " + ", ".join(hits) + "\nType /remind and the full name."
+    (c, n), = hits.items()
+    return (f"{c} owes you {naira(n)}. Copy and send:\n\n"
+            f"English: Good day {c}, a small reminder that your balance with me is {naira(n)}. Thank you.\n\n"
+            f"Pidgin: How far {c}, small reminder say your balance with me na {naira(n)}. Thank you.")
+
 class Bot:
-    def __init__(self, token="", data_dir="data", call=None, fetch=None, transcriber=None, allowed=None):
+    def __init__(self, token="", data_dir="data", call=None, fetch=None, transcriber=None, allowed=None, base=None, summary_hour=None):
         self.token, self.dir, self.allowed = token, Path(data_dir), allowed
+        self.base = (base or os.environ.get("TELEGRAM_API_BASE") or "https://api.telegram.org").rstrip("/")
+        self.summary_hour = int(os.environ.get("SUMMARY_HOUR", 20)) if summary_hour is None else summary_hour
+        self.stop = False
         self.call = call or self._call
         self.fetch = fetch or self._fetch
         self.transcriber = transcriber
@@ -41,13 +69,13 @@ class Bot:
 
     # --- Telegram HTTP (replaced by fakes in tests) ---
     def _call(self, method, **params):
-        req = urllib.request.Request(f"https://api.telegram.org/bot{self.token}/{method}",
+        req = urllib.request.Request(f"{self.base}/bot{self.token}/{method}",
                                      data=json.dumps(params).encode(), headers={"Content-Type": "application/json"})
         with urllib.request.urlopen(req, timeout=60) as r:
             return json.load(r)["result"]
 
     def _fetch(self, file_path):
-        with urllib.request.urlopen(f"https://api.telegram.org/file/bot{self.token}/{file_path}", timeout=60) as r:
+        with urllib.request.urlopen(f"{self.base}/file/bot{self.token}/{file_path}", timeout=60) as r:
             return r.read()
 
     # --- logic ---
@@ -65,7 +93,8 @@ class Bot:
         text = (msg.get("text") or "").strip()
         voice = msg.get("voice") or msg.get("audio")
         if text.startswith("/"):
-            return self.command(chat_id, text.split()[0].split("@")[0].lower())
+            parts = text.split()
+            return self.command(chat_id, parts[0].split("@")[0].lower(), parts[1:])
         if voice:
             if not self.transcriber:
                 return self.say(chat_id, "Voice notes are not switched on yet. Please type it for now.")
@@ -97,7 +126,7 @@ class Bot:
         tail = "\n\nWrong? Send /undo." if res["recorded"] else ""
         self.say(chat_id, head + "\n".join(lines) + tail)
 
-    def command(self, chat_id, cmd):
+    def command(self, chat_id, cmd, args=()):
         if cmd in ("/start", "/help"): return self.say(chat_id, HELP)
         if cmd == "/delete_my_data":
             self.path(chat_id).unlink(missing_ok=True)
@@ -111,6 +140,17 @@ class Bot:
             if cmd == "/stock":
                 s = db.stock(con)
                 return self.say(chat_id, "\n".join(f"{i}: {u}" for i, u in s.items()) or "No stock recorded yet.")
+            if cmd == "/summary": return self.say(chat_id, fmt_summary(con))
+            if cmd == "/remind": return self.say(chat_id, fmt_remind(con, " ".join(args)))
+            if cmd == "/lowstock":
+                if not (args and args[0].isdigit()):
+                    return self.say(chat_id, "Say a number, for example /lowstock 5")
+                db.set_setting(con, "low_stock", int(args[0]))
+                return self.say(chat_id, f"Okay. I will warn you when an item is {int(args[0])} or fewer.")
+            if cmd == "/daily":
+                on = not (args and args[0].lower() == "off")
+                db.set_setting(con, "daily", int(on))
+                return self.say(chat_id, "Evening summary is on." if on else "Evening summary is off.")
             if cmd == "/undo":
                 e = db.undo_last(con)
                 return self.say(chat_id, f"Removed: {fmt_event(e)}" if e else "Nothing to undo.")
@@ -118,10 +158,28 @@ class Bot:
             con.close()
         self.say(chat_id, "I do not know that command. Type /help.")
 
-    def run(self):
-        print("Sola Telegram bot running. Voice notes:", "on" if self.transcriber else "off (set OPENAI_API_KEY)")
-        while True:
+    def tick(self):
+        """Send each active chat its summary once per day, after SUMMARY_HOUR Nigerian time."""
+        import datetime as dt
+        if (dt.datetime.now(dt.timezone.utc) + dt.timedelta(hours=1)).hour < self.summary_hour: return
+        day = db.today_wat()
+        for f in sorted(self.dir.glob("chat_*.db")) if self.dir.exists() else []:
+            chat_id = int(f.stem.split("_")[1]); con = db.connect(str(f))
             try:
+                if db.get_setting(con, "daily", "1") == "0" or db.get_setting(con, "last_summary") == day: continue
+                if db.today(con)["entries"]:
+                    self.say(chat_id, "Evening summary\n\n" + fmt_summary(con))
+                db.set_setting(con, "last_summary", day)
+            finally:
+                con.close()
+
+    def run(self, max_polls=None):
+        print("Sola Telegram bot running. Voice notes:", "on" if self.transcriber else "off (set OPENAI_API_KEY)")
+        polls = 0
+        while not self.stop and (max_polls is None or polls < max_polls):
+            polls += 1
+            try:
+                self.tick()
                 for u in self.call("getUpdates", offset=self.offset, timeout=30):
                     self.offset = u["update_id"] + 1
                     try: self.handle(u)
