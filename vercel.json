@@ -1,0 +1,3 @@
+{
+  "functions": { "api/message.py": { "includeFiles": "src/**", "maxDuration": 10 } }
+}

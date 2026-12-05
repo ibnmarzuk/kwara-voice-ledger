@@ -56,6 +56,12 @@ function render(state) {
   }
 }
 
+const KEY = "sola.events.v1";
+let events = [];
+try { events = JSON.parse(localStorage.getItem(KEY) || "[]"); } catch { events = []; }
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(events)); } catch {} };
+const EMPTY = { debts: {}, stock: {}, totals: { cash: 0, credit: 0, collected: 0 } };
+
 async function api(path, body) {
   const r = await fetch(path, body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : undefined);
   const data = await r.json().catch(() => ({}));
@@ -68,7 +74,8 @@ async function send(text) {
   say("me", text); input.value = "";
   const wait = say("bot", "Writing it down…");
   try {
-    const res = await api("/api/message", { text });
+    const res = await api("/api/message", { text, events });
+    events = res.events; save();
     $("mode").textContent = res.source === "ai" ? "AI reader" : "offline reader · simple sentences";
     wait.textContent = "";
     if (!res.recorded.length && !res.skipped.length) {
@@ -90,7 +97,7 @@ async function send(text) {
 form.addEventListener("submit", (e) => { e.preventDefault(); send(input.value); });
 const chips = $("chips");
 EXAMPLES.forEach((t) => { const b = el("button", "", t.length > 34 ? t.slice(0, 32) + "…" : t); b.type = "button"; b.title = t; b.onclick = () => send(t); chips.append(b); });
-$("reset").onclick = async () => { render((await api("/api/reset", {})).state); say("bot", "Demo data cleared."); };
+$("reset").onclick = () => { events = []; save(); render(EMPTY); say("bot", "Cleared. Your book on this device is empty."); };
 
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 if (!SR) { mic.disabled = true; mic.title = "Voice input needs Chrome or Edge. You can still type."; }
@@ -107,4 +114,5 @@ else {
     rec.start();
   };
 }
-api("/api/state").then(render).catch(() => {});
+if (events.length) api("/api/message", { text: "", events }).then((r) => { events = r.events; render(r.state); }).catch(() => render(EMPTY));
+else render(EMPTY);

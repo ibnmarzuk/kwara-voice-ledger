@@ -65,3 +65,16 @@ def test_service_skips_invalid_without_crashing(monkeypatch):
     c = con()
     r = service.handle(c, "sold 2 bags of rice on credit, 30000 naira")  # credit but no customer
     assert r["recorded"] == [] and len(r["skipped"]) == 1
+
+def test_stateless_replays_events_and_applies_new_text(monkeypatch):
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    r1 = service.stateless([], "sold 2 bags of rice to Mama Tunde on credit, 30000 naira")
+    r2 = service.stateless(r1["events"], "Mama Tunde paid 10000")
+    assert r2["state"]["debts"] == {"Mama Tunde": 20000} and len(r2["events"]) == 2
+    assert service.stateless(r2["events"], "")["state"] == r2["state"]   # empty text = just state
+
+def test_stateless_rejects_oversized_and_ignores_garbage(monkeypatch):
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    with pytest.raises(ValueError):
+        service.stateless([{}] * 501, "")
+    assert service.stateless([{"kind": "evil"}, "x", 5], "")["events"] == []

@@ -35,7 +35,7 @@ Without `OPENAI_API_KEY` the bot asks people to type; voice notes need a speech-
 - `src/ledger/telegram_bot.py`, `transcribe.py`: Telegram front end and voice-note transcription
 - `src/ledger/db.py`: SQLite ledger (sales, payments, restocks, balances, stock)
 - `src/ledger/rules.py`: offline fallback parser
-- `src/ledger/server.py`, `web/`: stdlib server and the front end
+- `src/ledger/server.py`, `public/`, `api/message.py`: local server, front end and the stateless Vercel function (each visitor's book is stored in their own browser)
 - `src/ledger/extract.py`: LLM turns a transcript into validated events
 - `docs/agent-log.md`: how I worked with the AI agent (keep it updated)
 - `docs/validation.md`: notes from talking to real traders
