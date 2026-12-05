@@ -1,5 +1,5 @@
 import argparse, os
-from . import db, extract
+from . import db, service
 
 def main():
     p = argparse.ArgumentParser(prog="ledger")
@@ -9,11 +9,9 @@ def main():
     a = p.parse_args()
     con = db.connect(a.db)
     if a.text:
-        for e in extract.extract(a.text):
-            try:
-                db.add_event(con, e); print("recorded:", e)
-            except ValueError as err:
-                print(f"skipped {e}: {err}  (ask the trader to clarify)")
+        r = service.handle(con, a.text)
+        for e in r["recorded"]: print("recorded:", e)
+        for s in r["skipped"]: print("skipped:", s["event"], "-", s["reason"], "(ask the trader to clarify)")
     if a.report or not a.text:
         print(db.report(con))
 

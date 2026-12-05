@@ -57,6 +57,21 @@ def stock(con):
       FROM events WHERE item IS NOT NULL GROUP BY item ORDER BY item""").fetchall()
     return {r["item"]: r["units"] for r in rows}
 
+def totals(con):
+    r = con.execute("""SELECT
+      COALESCE(SUM(CASE WHEN kind='sale' AND on_credit=0 THEN amount END),0) AS cash,
+      COALESCE(SUM(CASE WHEN kind='sale' AND on_credit=1 THEN amount END),0) AS credit,
+      COALESCE(SUM(CASE WHEN kind='payment' THEN amount END),0) AS collected
+      FROM events""").fetchone()
+    return dict(r)
+
+def state(con):
+    return {"debts": debts(con), "stock": stock(con), "totals": totals(con)}
+
+def reset(con):
+    with con:
+        con.execute("DELETE FROM events")
+
 def report(con):
     owed = [f"  {c}: N{n:,}" for c, n in debts(con).items()]
     lines = ["Debts:"] + (owed or ["  none"])

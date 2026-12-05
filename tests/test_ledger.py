@@ -45,3 +45,23 @@ def test_extract_parses_fenced_json():
 def test_extract_rejects_non_list():
     with pytest.raises(ValueError):
         extract.extract("x", Fake('{"kind":"sale"}'))
+
+from ledger import rules, service
+
+def test_rules_credit_sale_with_comma_amount():
+    assert rules.parse("Sold 2 bags of rice to Mama Tunde on credit, 30,000 naira") == [
+        dict(kind="sale", item="rice", qty=2, customer="Mama Tunde", amount=30000, on_credit=True)]
+
+def test_rules_payment_and_pidgin_credit():
+    assert rules.parse("Mama Tunde paid 10000")[0]["kind"] == "payment"
+    e = rules.parse("sold 1 bag of beans to Baba Sule, he go pay later, 28000 naira")[0]
+    assert e["on_credit"] and e["customer"] == "Baba Sule" and e["item"] == "beans"
+
+def test_rules_ignores_chatter():
+    assert rules.parse("hello how far") == []
+
+def test_service_skips_invalid_without_crashing(monkeypatch):
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    c = con()
+    r = service.handle(c, "sold 2 bags of rice on credit, 30000 naira")  # credit but no customer
+    assert r["recorded"] == [] and len(r["skipped"]) == 1

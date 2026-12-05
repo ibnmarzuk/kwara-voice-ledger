@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sola · Say the sale. Your book writes itself.</title>
+<meta name="description" content="Voice notes in Yoruba, Pidgin or English become your sales book, debt list and stock count. Built for market traders in Ilorin.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="nav">
+  <a class="brand" href="#top"><span class="sun" aria-hidden="true"></span>Sola</a>
+  <nav aria-label="Main">
+    <a href="#how">How it works</a><a href="#book">Your book</a><a href="#honest">Honest limits</a>
+  </nav>
+  <a class="btn btn-dark" href="#demo">Try it <span class="arr">→</span></a>
+</header>
+
+<main id="top">
+<section class="hero">
+  <div class="hero-copy">
+    <p class="eyebrow"><span class="dot"></span>Built in Ilorin · Kwara AI Summit 2.0</p>
+    <h1>Say the sale.<br><em>Sola writes it down.</em></h1>
+    <p class="lede">Talk to Sola the way you talk to a customer. Your sales, your debts and your stock land in a clean book. No typing, no exercise book, no forgetting who owes you.</p>
+    <div class="cta">
+      <a class="btn btn-sun" href="#demo">Try it now <span class="arr">→</span></a>
+      <a class="btn btn-ghost" href="#how">See how it works</a>
+    </div>
+    <ul class="proof">
+      <li><b>3</b><span>languages we are building for</span></li>
+      <li><b>0</b><span>typing required</span></li>
+      <li><b>1</b><span>tap to speak</span></li>
+    </ul>
+  </div>
+
+  <div class="stage" id="demo">
+    <div class="phone" role="region" aria-label="Sola live demo">
+      <div class="phone-top">
+        <span class="avatar" aria-hidden="true"></span>
+        <div><b>Sola</b><small id="mode">your shop assistant</small></div>
+      </div>
+      <div class="chat" id="chat" aria-live="polite">
+        <div class="msg bot">Good day! Tell me what you sold, bought, or who paid. Tap the mic or type.</div>
+      </div>
+      <div class="chips" id="chips"></div>
+      <form class="composer" id="form" autocomplete="off">
+        <select id="lang" aria-label="Speech language">
+          <option value="en-NG">English</option>
+          <option value="yo-NG">Yorùbá (experimental)</option>
+        </select>
+        <input id="text" type="text" maxlength="500" placeholder="Sold 2 bags of rice to Mama Tunde on credit, 30,000 naira" aria-label="Message">
+        <button type="button" id="mic" class="icon" aria-label="Speak" title="Speak">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
+        </button>
+        <button type="submit" class="icon send" aria-label="Send" title="Send">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+        </button>
+      </form>
+    </div>
+  </div>
+</section>
+
+<section class="how" id="how">
+  <h2>From a voice note to a book you can trust</h2>
+  <ol class="steps">
+    <li><span class="n">1</span><h3>Say it</h3><p>“Sold two bags of rice to Mama Tunde, she go pay later, thirty thousand.” Say it like you would to a friend.</p></li>
+    <li><span class="n">2</span><h3>Sola understands</h3><p>An AI agent picks out the item, quantity, customer, amount and whether it was on credit. If something is missing, it asks. It never guesses a number.</p></li>
+    <li><span class="n">3</span><h3>Your book updates</h3><p>Debts, stock and sales update at once. When Mama Tunde pays, say so and her debt drops.</p></li>
+  </ol>
+</section>
+
+<section class="book" id="book">
+  <div class="book-head">
+    <h2>Your book, live</h2>
+    <button class="link" id="reset" type="button">Clear demo data</button>
+  </div>
+  <div class="grid">
+    <article class="card">
+      <h3>Money in</h3>
+      <dl class="stats">
+        <div><dt>Cash sales</dt><dd id="t-cash">₦0</dd></div>
+        <div><dt>Sold on credit</dt><dd id="t-credit">₦0</dd></div>
+        <div><dt>Collected back</dt><dd id="t-collected">₦0</dd></div>
+      </dl>
+    </article>
+    <article class="card">
+      <h3>Who owes you</h3>
+      <ul class="list" id="debts"></ul>
+    </article>
+    <article class="card">
+      <h3>Stock</h3>
+      <ul class="list" id="stock"></ul>
+    </article>
+  </div>
+</section>
+
+<section class="honest" id="honest">
+  <h2>Honest limits</h2>
+  <div class="cols">
+    <p><b>Yoruba speech is experimental.</b> Browsers recognise Nigerian English well and Yoruba unevenly. We are testing real accents and will fall back to Pidgin and English where it fails.</p>
+    <p><b>Without an API key, Sola reads simple sentences only.</b> The page tells you which reader answered. The AI reader handles Pidgin and messy phrasing.</p>
+    <p><b>It is a prototype.</b> Built in a hackathon with an AI agent and tested with traders at Oja Oba. Do not rely on it as your only record yet.</p>
+  </div>
+</section>
+</main>
+
+<footer>
+  <span class="brand"><span class="sun" aria-hidden="true"></span>Sola</span>
+  <span>Hackathon prototype · Kwara AI Summit 2.0 · Ilorin Innovation Hub</span>
+</footer>
+<script src="app.js"></script>
+</body>
+</html>
