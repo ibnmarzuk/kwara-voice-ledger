@@ -77,3 +77,12 @@ def report(con):
     lines = ["Debts:"] + (owed or ["  none"])
     lines += ["Stock:"] + [f"  {i}: {u}" for i, u in stock(con).items()]
     return "\n".join(lines)
+
+def undo_last(con):
+    """Remove and return the most recent event, or None. Lets a trader fix a mis-heard entry."""
+    row = con.execute("SELECT * FROM events ORDER BY id DESC LIMIT 1").fetchone()
+    if row:
+        with con:
+            con.execute("DELETE FROM events WHERE id=?", (row["id"],))
+        return dict(row)
+    return None
