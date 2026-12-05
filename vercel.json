@@ -1,3 +1,6 @@
 {
+  "framework": null,
+  "buildCommand": "",
+  "outputDirectory": "public",
   "functions": { "api/message.py": { "includeFiles": "src/**", "maxDuration": 10 } }
 }
