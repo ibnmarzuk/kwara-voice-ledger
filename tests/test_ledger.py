@@ -1,0 +1,47 @@
+import json, pytest
+from ledger import db, extract
+
+def con(): return db.connect()
+
+def test_credit_sale_then_part_payment():
+    c = con()
+    db.add_event(c, dict(kind="sale", item="Rice", qty=2, customer="mama tunde", amount=30000, on_credit=True))
+    db.add_event(c, dict(kind="payment", customer="Mama Tunde", amount=10000))
+    assert db.debts(c) == {"Mama Tunde": 20000}
+
+def test_cash_sale_creates_no_debt():
+    c = con()
+    db.add_event(c, dict(kind="sale", item="rice", qty=1, amount=15000))
+    assert db.debts(c) == {}
+
+def test_stock_levels():
+    c = con()
+    db.add_event(c, dict(kind="restock", item="rice", qty=10, amount=0))
+    db.add_event(c, dict(kind="sale", item="rice", qty=3, amount=45000))
+    assert db.stock(c) == {"rice": 7}
+
+@pytest.mark.parametrize("bad", [
+    dict(kind="refund", item="x"), dict(kind="sale", item="x", amount=-5),
+    dict(kind="sale", item="x", qty=0), dict(kind="sale", amount=5),
+    dict(kind="payment", amount=5), dict(kind="sale", item="x", on_credit=True),
+    dict(kind="sale", item="x", amount=1.5)])
+def test_rejects_bad_events(bad):
+    with pytest.raises(ValueError):
+        db.add_event(con(), bad)
+
+class Fake:
+    def __init__(self, text):
+        self.messages = self; self.text = text
+    def create(self, **kw):
+        class B: pass
+        b = B(); b.text = self.text
+        class M: content = [b]
+        return M
+
+def test_extract_parses_fenced_json():
+    ev = [dict(kind="sale", item="rice", qty=2, customer="Mama Tunde", amount=30000, on_credit=True)]
+    assert extract.extract("x", Fake("```json\n" + json.dumps(ev) + "\n```")) == ev
+
+def test_extract_rejects_non_list():
+    with pytest.raises(ValueError):
+        extract.extract("x", Fake('{"kind":"sale"}'))
