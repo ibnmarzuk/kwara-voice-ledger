@@ -78,3 +78,20 @@ def test_stateless_rejects_oversized_and_ignores_garbage(monkeypatch):
     with pytest.raises(ValueError):
         service.stateless([{}] * 501, "")
     assert service.stateless([{"kind": "evil"}, "x", 5], "")["events"] == []
+
+@pytest.mark.parametrize("text,expect", [
+    ("Sold two bags of rice to Mama Tunde on credit, thirty thousand naira", dict(qty=2, amount=30000, customer="Mama Tunde", on_credit=True, item="rice")),
+    ("sold 2 bags of rice to Ade on credit 30k", dict(qty=2, amount=30000, item="rice")),
+    ("sold 3 crates of egg to Ade, 4500", dict(qty=3, amount=4500, item="egg", customer="Ade")),
+    ("bought twenty cartons of indomie for forty five thousand", dict(kind="restock", qty=20, amount=45000, item="indomie")),
+    ("sold one bag of beans for one hundred and fifty thousand naira", dict(qty=1, amount=150000, item="beans")),
+    ("Mama Tunde settled 5k", dict(kind="payment", amount=5000, customer="Mama Tunde")),
+    ("Baba Sule brought 12,500", dict(kind="payment", amount=12500, customer="Baba Sule")),
+])
+def test_rules_spoken_and_shorthand_amounts(text, expect):
+    got = rules.parse(text)
+    assert len(got) == 1 and expect.items() <= got[0].items(), got
+
+def test_rules_does_not_split_decimals_or_misread_quantity_as_amount():
+    assert rules.parse("sold 2 bags of rice to Ade")[0]["amount"] is None
+    assert rules.parse("sold 1 bag of rice for 2.5k")[0]["amount"] == 2500

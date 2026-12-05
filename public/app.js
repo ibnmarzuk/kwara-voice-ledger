@@ -50,7 +50,7 @@ function render(state) {
   for (const [item, units] of sEntries) {
     const li = el("li"); const left = el("div"); left.style.flex = "1";
     const row = el("div"); row.style.cssText = "display:flex;justify-content:space-between";
-    row.append(el("span", "", item), el("span", units <= 0 ? "low" : "", units + (units < 0 ? " (log a restock)" : "")));
+    row.append(el("span", "", item), el("span", units <= 0 ? "low" : "", units < 0 ? "count unknown · log a purchase" : String(units)));
     const bar = el("div", "bar"); const i = el("i"); i.style.width = Math.max(4, Math.round(Math.max(0, units) / max * 100)) + "%"; bar.append(i);
     left.append(row, bar); li.append(left); stock.append(li);
   }

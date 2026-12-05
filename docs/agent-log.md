@@ -23,3 +23,9 @@ How I worked with the AI agent. One entry per session.
 - Agent: added /summary, /lowstock, /remind (English + Pidgin text to copy), /daily, a once-a-day evening summary (Nigerian time), and a configurable Telegram base URL so the real polling loop can be tested.
 - Verified: 30 tests, including the polling loop over real HTTP against a local fake Telegram (offset advances, reply sent).
 - Not verified: real Telegram, summary timing in production, whether traders want any of this.
+
+## 2026-12-05: Vercel demo, parser and wording polish
+- Asked: deploy a preview, then keep building.
+- Agent: made the web demo stateless (ledger in the visitor's browser) and deployed it to Vercel from GitHub; taught the parser spoken amounts ("thirty thousand"), "30k", bare trailing amounts and more payment verbs; fixed "1 sales", negative stock wording and the long /start help (rest moved to /more).
+- Verified: 42 tests; local browser run (persistence across reload, separate visitors, clear); live page returns 200 on Vercel.
+- Not verified: POST to the deployed function from a real browser, real Telegram, voice, Yoruba.

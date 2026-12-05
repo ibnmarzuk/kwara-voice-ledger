@@ -73,3 +73,15 @@ def test_real_http_polling_loop_against_fake_telegram(tmp_path, monkeypatch):
         srv.shutdown()
     assert replies and "Recorded" in replies[0]
     assert seen_offsets == [0, 8]          # offset advanced past the handled update
+
+def test_plain_wording_for_one_sale_and_unknown_stock(bot):
+    bot.handle(msg(1, text="sold 1 bag of rice for N15000"))
+    bot.handle(msg(1, text="/summary")); out = bot.sent[-1][1]
+    assert "1 sale ·" in out and "1 sales" not in out
+    assert "count unknown" in out and "-1" not in out
+    bot.handle(msg(1, text="/stock")); assert "count unknown" in bot.sent[-1][1]
+
+def test_help_is_short_and_more_lists_the_rest(bot):
+    bot.handle(msg(1, text="/start")); help_lines = bot.sent[-1][1].splitlines()
+    assert len(help_lines) <= 14 and "/lowstock" not in bot.sent[-1][1]
+    bot.handle(msg(1, text="/more")); assert "/lowstock" in bot.sent[-1][1] and "/delete_my_data" in bot.sent[-1][1]

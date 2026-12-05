@@ -6,15 +6,23 @@ from pathlib import Path
 from . import db, service, transcribe
 
 REMIND_STOCK = 3
+def plural(n, word): return f"{n} {word}{'' if n == 1 else 's'}"
+
+def fmt_stock_line(item, units):
+    if units < 0:
+        return f"  {item}: count unknown (tell me when you buy {item})"
+    return f"  {item}: {units}"
+
 HELP = ("Hello! I am Sola, your shop book.\n\n"
         "Tell me what happened, by voice note or text:\n"
         "• Sold 2 bags of rice to Mama Tunde on credit, 30000 naira\n"
         "• Mama Tunde paid 10000\n"
         "• Bought 20 cartons of indomie for 40000\n\n"
-        "/book  everything at a glance\n/debts  who owes you\n/stock  what is left\n"
-        "/summary  today's sales, debts and low stock\n/lowstock 5  warn me when an item is 5 or fewer\n"
-        "/remind Mama Tunde  a polite reminder to copy and send\n/daily off  stop the evening summary (/daily on to resume)\n"
-        "/undo  remove the last entry\n/delete_my_data  erase your book")
+        "/book  everything at a glance\n/debts  who owes you\n/summary  today's sales\n"
+        "/remind Mama Tunde  a message to send her\n/undo  remove the last entry\n/more  other settings")
+
+MORE = ("/stock  what is left\n/lowstock 5  warn me when an item is 5 or fewer\n"
+        "/daily off  stop the evening summary (/daily on to resume)\n/delete_my_data  erase your book")
 
 def naira(n): return "₦{:,}".format(n or 0)
 
@@ -31,18 +39,18 @@ def fmt_book(con):
     s = db.state(con); t = s["totals"]
     out = [f"Cash sales {naira(t['cash'])} · On credit {naira(t['credit'])} · Collected {naira(t['collected'])}", "",
            "Who owes you:"] + ([f"  {c}: {naira(n)}" for c, n in s["debts"].items()] or ["  nobody"]) + ["", "Stock:"]
-    out += [f"  {i}: {u}" + ("  (log a restock)" if u < 0 else "") for i, u in s["stock"].items()] or ["  nothing recorded"]
+    out += [fmt_stock_line(i, u) for i, u in s["stock"].items()] or ["  nothing recorded"]
     return "\n".join(out)
 
 def fmt_summary(con):
     t = db.today(con); thr = int(db.get_setting(con, "low_stock", REMIND_STOCK))
-    out = [f"Today: {t['sales']} sales · cash {naira(t['cash'])} · on credit {naira(t['credit'])} · collected {naira(t['collected'])}",
+    out = [f"Today: {plural(t['sales'], 'sale')} · cash {naira(t['cash'])} · on credit {naira(t['credit'])} · collected {naira(t['collected'])}",
            "", "Biggest debts:"]
     top = list(db.debts(con).items())[:3]
     out += [f"  {c}: {naira(n)}" for c, n in top] or ["  nobody owes you"]
     low = db.low_stock(con, thr)
     if low:
-        out += ["", f"Running low ({thr} or fewer):"] + [f"  {i}: {u}" + ("  (log a restock)" if u < 0 else "") for i, u in low.items()]
+        out += ["", f"Running low ({thr} or fewer):"] + [fmt_stock_line(i, u) for i, u in low.items()]
     return "\n".join(out)
 
 def fmt_remind(con, name):
@@ -128,6 +136,7 @@ class Bot:
 
     def command(self, chat_id, cmd, args=()):
         if cmd in ("/start", "/help"): return self.say(chat_id, HELP)
+        if cmd == "/more": return self.say(chat_id, MORE)
         if cmd == "/delete_my_data":
             self.path(chat_id).unlink(missing_ok=True)
             return self.say(chat_id, "Done. Your book has been erased.")
@@ -139,7 +148,7 @@ class Bot:
                 return self.say(chat_id, "\n".join(f"{c}: {naira(n)}" for c, n in d.items()) or "Nobody owes you.")
             if cmd == "/stock":
                 s = db.stock(con)
-                return self.say(chat_id, "\n".join(f"{i}: {u}" for i, u in s.items()) or "No stock recorded yet.")
+                return self.say(chat_id, "\n".join(fmt_stock_line(i, u).strip() for i, u in s.items()) or "No stock recorded yet.")
             if cmd == "/summary": return self.say(chat_id, fmt_summary(con))
             if cmd == "/remind": return self.say(chat_id, fmt_remind(con, " ".join(args)))
             if cmd == "/lowstock":
